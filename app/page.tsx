@@ -763,108 +763,214 @@ export default function App() {
   const addHistory=(h: Record<string, unknown>)=>setHistory(prev=>[...prev,{ id:uid(),...h }]);
   const lowCount=products.filter(p=>p.qty<=p.lowStock).length;
 
+  // Responsive + sidebar drawer state
+  const [isMobile, setIsMobile] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);   // mobile drawer visibility
+  const [collapsed, setCollapsed] = useState(false);     // desktop icons-only mode
+
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 767px)");
+    const apply = () => {
+      setIsMobile(mq.matches);
+      if (mq.matches) setMobileOpen(false); // start hidden on mobile
+    };
+    apply();
+    mq.addEventListener("change", apply);
+    return () => mq.removeEventListener("change", apply);
+  }, []);
+
   const NAV: Array<{id: PageId; label: string; icon: string}> = [
-    { id:"dashboard",  label:"Home",    icon:IC.dash   },
-    { id:"products",   label:"Items",     icon:IC.tag    },
-    { id:"pos",        label:"POS",          icon:IC.pos    },
-    { id:"orders",     label:"Orders", icon:IC.po  },
-    { id:"history",    label:"History",icon:IC.history},
-    { id:"suppliers",  label:"Suppliers",    icon:IC.people },
-    { id:"reports",    label:"Reports",      icon:IC.chart  },
-    { id:"ai",         label:"AI",   icon:IC.ai     },
+    { id:"dashboard",  label:"Dashboard", icon:IC.dash   },
+    { id:"products",   label:"Products",  icon:IC.tag    },
+    { id:"pos",        label:"POS",       icon:IC.pos    },
+    { id:"orders",     label:"Orders",    icon:IC.po     },
+    { id:"history",    label:"History",   icon:IC.history},
+    { id:"suppliers",  label:"Suppliers", icon:IC.people },
+    { id:"reports",    label:"Reports",   icon:IC.chart  },
+    { id:"ai",         label:"AI",        icon:IC.ai     },
   ];
 
+  // Sidebar dimensions
+  const EXPANDED_W = 230;
+  const COLLAPSED_W = 64;
+  const desktopW = collapsed ? COLLAPSED_W : EXPANDED_W;
+  // Effective width reserved for content (0 on mobile since drawer overlays)
+  const contentOffset = isMobile ? 0 : desktopW;
+  // Whether labels are shown in the sidebar
+  const showLabels = isMobile ? true : !collapsed;
+  // Is the sidebar currently rendered/visible
+  const sidebarVisible = isMobile ? mobileOpen : true;
+  const sidebarW = isMobile ? EXPANDED_W : desktopW;
+
+  const handleNavClick = (id: PageId) => {
+    setPage(id);
+    if (isMobile) setMobileOpen(false); // close drawer after selecting on mobile
+  };
+
   return(
-    <div style={{ minHeight:"100vh", background:C.bg, color:C.text, fontFamily:"'Inter','Segoe UI',sans-serif", paddingBottom:80, width:"100%", maxWidth:"100%", overflowX:"hidden" }}>
-      {/* Header */}
-      <header style={{ 
-        position:"sticky", 
-        top:0, 
-        zIndex:100, 
-        background:C.surface, 
-        borderBottom:`1px solid ${C.border}`,
-        padding:"12px 16px",
-        display:"flex",
-        alignItems:"center",
-        gap:12
-      }}>
-        <div style={{ width:32,height:32,borderRadius:8,background:C.accent,display:"flex",alignItems:"center",justifyContent:"center" }}>
-          <Icon d={IC.pkg} size={16} color="#fff" sw={2.5}/>
+    <div style={{ minHeight:"100vh", background:C.bg, color:C.text, fontFamily:"'Inter','Segoe UI',sans-serif", width:"100%", maxWidth:"100%", overflowX:"hidden" }}>
+      {/* Mobile overlay backdrop */}
+      {isMobile && mobileOpen && (
+        <div
+          onClick={() => setMobileOpen(false)}
+          style={{ position:"fixed", inset:0, background:"#00000099", zIndex:900 }}
+          aria-hidden="true"
+        />
+      )}
+
+      {/* Sidebar */}
+      <nav
+        aria-label="Main navigation"
+        style={{
+          position:"fixed",
+          top:0,
+          left:0,
+          bottom:0,
+          zIndex:1000,
+          width:sidebarW,
+          background:C.surface,
+          borderRight:`1px solid ${C.border}`,
+          display:"flex",
+          flexDirection:"column",
+          transform: sidebarVisible ? "translateX(0)" : `translateX(-${sidebarW}px)`,
+          transition:"transform 0.25s ease, width 0.2s ease",
+          overflowX:"hidden",
+        }}
+      >
+        {/* Sidebar header / brand */}
+        <div style={{ display:"flex", alignItems:"center", gap:10, padding:"14px 14px", borderBottom:`1px solid ${C.border}`, minHeight:60, boxSizing:"border-box" }}>
+          <div style={{ width:32,height:32,minWidth:32,borderRadius:8,background:C.accent,display:"flex",alignItems:"center",justifyContent:"center" }}>
+            <Icon d={IC.pkg} size={16} color="#fff" sw={2.5}/>
+          </div>
+          {showLabels && (
+            <div style={{ flex:1, overflow:"hidden", whiteSpace:"nowrap" }}>
+              <div style={{ fontSize:14,fontWeight:900,lineHeight:1 }}>StockHQ</div>
+              <div style={{ fontSize:9,color:C.textMuted,marginTop:1,letterSpacing:"0.05em" }}>PRO</div>
+            </div>
+          )}
+          {isMobile && (
+            <button
+              type="button"
+              aria-label="Close navigation"
+              onClick={() => setMobileOpen(false)}
+              style={{ marginLeft:"auto", background:"transparent", border:"none", color:C.textMuted, cursor:"pointer", display:"flex", alignItems:"center", padding:4 }}
+            >
+              <Icon d={IC.x} size={20}/>
+            </button>
+          )}
         </div>
-        <div>
-          <div style={{ fontSize:14,fontWeight:900,lineHeight:1 }}>StockHQ</div>
-          <div style={{ fontSize:9,color:C.textMuted,marginTop:1,letterSpacing:"0.05em" }}>PRO</div>
+
+        {/* Nav items */}
+        <div style={{ flex:1, overflowY:"auto", padding:"10px 8px", display:"flex", flexDirection:"column", gap:4 }}>
+          {NAV.map(n => (
+            <button
+              key={n.id}
+              type="button"
+              onClick={() => handleNavClick(n.id)}
+              title={!showLabels ? n.label : undefined}
+              style={{
+                display:"flex",
+                alignItems:"center",
+                gap:12,
+                width:"100%",
+                padding: showLabels ? "10px 12px" : "10px 0",
+                justifyContent: showLabels ? "flex-start" : "center",
+                border:"none",
+                background: page === n.id ? C.accentDim : "transparent",
+                borderRadius:8,
+                cursor:"pointer",
+                color: page === n.id ? C.accent : C.textMuted,
+                fontFamily:"inherit",
+                WebkitTapHighlightColor:"transparent",
+                touchAction:"manipulation",
+                outline:"none",
+              } as React.CSSProperties}
+            >
+              <Icon d={n.icon} size={20} color={page === n.id ? C.accent : C.textMuted}/>
+              {showLabels && (
+                <span style={{ fontSize:14, fontWeight: page === n.id ? 700 : 500, whiteSpace:"nowrap" }}>
+                  {n.label}
+                </span>
+              )}
+            </button>
+          ))}
         </div>
-        {lowCount > 0 && (
-          <div style={{ marginLeft:"auto", background:C.red+"22", border:`1px solid ${C.red}44`, borderRadius:20, padding:"4px 10px", display:"flex", alignItems:"center", gap:6 }}>
-            <Icon d={IC.alert} size={12} color={C.red}/>
-            <span style={{ color:C.red, fontSize:11, fontWeight:700 }}>{lowCount} low</span>
+
+        {/* Desktop collapse/expand toggle */}
+        {!isMobile && (
+          <div style={{ borderTop:`1px solid ${C.border}`, padding:"8px" }}>
+            <button
+              type="button"
+              aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+              onClick={() => setCollapsed(c => !c)}
+              style={{
+                display:"flex",
+                alignItems:"center",
+                gap:12,
+                width:"100%",
+                padding: showLabels ? "10px 12px" : "10px 0",
+                justifyContent: showLabels ? "flex-start" : "center",
+                border:"none",
+                background:"transparent",
+                borderRadius:8,
+                cursor:"pointer",
+                color:C.textMuted,
+                fontFamily:"inherit",
+                outline:"none",
+              }}
+            >
+              <Icon d={collapsed ? "M9 18l6-6-6-6" : "M15 18l-6-6 6-6"} size={20}/>
+              {showLabels && <span style={{ fontSize:14, fontWeight:500, whiteSpace:"nowrap" }}>Collapse</span>}
+            </button>
           </div>
         )}
-      </header>
-
-      {/* Main Content */}
-      <main style={{ padding:"20px 16px 24px", width:"100%", maxWidth:"100%", boxSizing:"border-box" }}>
-        {page === "dashboard" && <Dashboard products={products} sales={sales}/>}
-        {page === "products" && <Products products={products} setProducts={setProducts}/>}
-        {page === "pos" && <POS products={products} setProducts={setProducts} setSales={setSales} addHistory={addHistory}/>}
-        {page === "orders" && <PurchaseOrders orders={orders} setOrders={setOrders} products={products} setProducts={setProducts} suppliers={suppliers} addHistory={addHistory}/>}
-        {page === "history" && <StockHistory history={history} products={products}/>}
-        {page === "suppliers" && <Suppliers suppliers={suppliers} setSuppliers={setSuppliers}/>}
-        {page === "reports" && <Reports sales={sales} products={products}/>}
-        {page === "ai" && <AIAssistant products={products} sales={sales} orders={orders}/>}
-      </main>
-
-      {/* Bottom Tab Navigation */}
-      <nav style={{ 
-        position:"fixed", 
-        bottom:0, 
-        left:0, 
-        right:0, 
-        zIndex:1000,
-        background:C.surface, 
-        borderTop:`1px solid ${C.border}`,
-        display:"grid",
-        gridTemplateColumns:"repeat(8, 1fr)",
-        padding:"8px 4px",
-        paddingBottom:"max(8px, env(safe-area-inset-bottom))"
-      }}>
-        {NAV.map(n => (
-          <button 
-            key={n.id}
-            type="button"
-            onClick={() => setPage(n.id)}
-            style={{ 
-              display:"flex", 
-              flexDirection:"column", 
-              alignItems:"center", 
-              justifyContent:"center",
-              gap:2,
-              padding:"4px 2px",
-              border:"none",
-              background: page === n.id ? C.accentDim : "transparent",
-              borderRadius:8,
-              cursor:"pointer",
-              WebkitTapHighlightColor:"transparent",
-              touchAction:"manipulation",
-              outline:"none",
-              WebkitAppearance:"none",
-              MozAppearance:"none"
-            } as React.CSSProperties}
-          >
-            <Icon d={n.icon} size={20} color={page === n.id ? C.accent : C.textMuted}/>
-            <span style={{ 
-              fontSize:8, 
-              fontWeight: page === n.id ? 700 : 500, 
-              color: page === n.id ? C.accent : C.textMuted,
-              fontFamily:"inherit",
-              lineHeight:1
-            }}>
-              {n.label}
-            </span>
-          </button>
-        ))}
       </nav>
+
+      {/* Content wrapper offset by sidebar */}
+      <div style={{ marginLeft:contentOffset, transition:"margin-left 0.2s ease", minHeight:"100vh", display:"flex", flexDirection:"column" }}>
+        {/* Header */}
+        <header style={{
+          position:"sticky",
+          top:0,
+          zIndex:100,
+          background:C.surface,
+          borderBottom:`1px solid ${C.border}`,
+          padding:"12px 16px",
+          display:"flex",
+          alignItems:"center",
+          gap:12
+        }}>
+          {isMobile && (
+            <button
+              type="button"
+              aria-label="Open navigation"
+              onClick={() => setMobileOpen(true)}
+              style={{ background:"transparent", border:"none", color:C.text, cursor:"pointer", display:"flex", alignItems:"center", padding:4 }}
+            >
+              <Icon d="M3 12h18 M3 6h18 M3 18h18" size={22}/>
+            </button>
+          )}
+          <div style={{ fontSize:14,fontWeight:900,lineHeight:1 }}>StockHQ <span style={{ color:C.textMuted, fontWeight:700, fontSize:10, letterSpacing:"0.05em" }}>PRO</span></div>
+          {lowCount > 0 && (
+            <div style={{ marginLeft:"auto", background:C.red+"22", border:`1px solid ${C.red}44`, borderRadius:20, padding:"4px 10px", display:"flex", alignItems:"center", gap:6 }}>
+              <Icon d={IC.alert} size={12} color={C.red}/>
+              <span style={{ color:C.red, fontSize:11, fontWeight:700 }}>{lowCount} low</span>
+            </div>
+          )}
+        </header>
+
+        {/* Main Content */}
+        <main style={{ padding:"20px 16px 24px", width:"100%", maxWidth:"100%", boxSizing:"border-box", flex:1 }}>
+          {page === "dashboard" && <Dashboard products={products} sales={sales}/>}
+          {page === "products" && <Products products={products} setProducts={setProducts}/>}
+          {page === "pos" && <POS products={products} setProducts={setProducts} setSales={setSales} addHistory={addHistory}/>}
+          {page === "orders" && <PurchaseOrders orders={orders} setOrders={setOrders} products={products} setProducts={setProducts} suppliers={suppliers} addHistory={addHistory}/>}
+          {page === "history" && <StockHistory history={history} products={products}/>}
+          {page === "suppliers" && <Suppliers suppliers={suppliers} setSuppliers={setSuppliers}/>}
+          {page === "reports" && <Reports sales={sales} products={products}/>}
+          {page === "ai" && <AIAssistant products={products} sales={sales} orders={orders}/>}
+        </main>
+      </div>
     </div>
   );
 }
